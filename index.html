@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f0f1a">
+  <title>减重追踪器 · FitTrack</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏋️</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Header -->
+<header class="app-header">
+  <div class="app-title">🏋️ 减重追踪</div>
+  <div id="header-phase" class="app-phase">W1 · Phase 1</div>
+</header>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<!-- Tab Pages -->
+<main class="container">
+
+  <!-- 仪表盘 -->
+  <div id="page-dashboard" class="tab-page active">
+    <div id="dashboard-content"></div>
+  </div>
+
+  <!-- 记录 -->
+  <div id="page-record" class="tab-page">
+    <form id="record-form" onsubmit="event.preventDefault(); saveRecord();">
+      <div class="card">
+        <div class="card-title">📝 每日记录</div>
+
+        <div class="form-group">
+          <label class="form-label">日期</label>
+          <input type="date" id="rec-date" class="form-input" required>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">体重 (kg) *</label>
+            <input type="number" id="rec-weight" class="form-input" step="0.1" min="40" max="200" placeholder="99.0" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">腰围 (cm)</label>
+            <input type="number" id="rec-waist" class="form-input" step="0.5" min="50" max="150" placeholder="可选">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">睡眠 (小时)</label>
+            <input type="number" id="rec-sleep" class="form-input" step="0.5" min="0" max="16" placeholder="7.0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">步数</label>
+            <input type="number" id="rec-steps" class="form-input" step="100" min="0" placeholder="8000">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">HRV</label>
+            <input type="number" id="rec-hrv" class="form-input" min="0" max="200" placeholder="54">
+          </div>
+          <div class="form-group">
+            <label class="form-label">静息心率 (bpm)</label>
+            <input type="number" id="rec-hr" class="form-input" min="30" max="200" placeholder="63">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🏃 训练信息</div>
+        <div class="form-group">
+          <label class="form-label">训练类型</label>
+          <select id="rec-training" class="form-select">
+            <option value="">— 选择 —</option>
+            <option value="上肢推">💪 上肢推（胸/肩/三头）</option>
+            <option value="上肢拉">💪 上肢拉（背/二头）</option>
+            <option value="上肢力量">💪 上肢力量（综合）</option>
+            <option value="腿日">🦵 腿日</option>
+            <option value="有氧 Zone2">🫀 有氧 Zone 2</option>
+            <option value="HIIT">🔥 HIIT</option>
+            <option value="足球">⚽ 足球</option>
+            <option value="主动恢复">🚶 主动恢复</option>
+            <option value="休息">😴 休息日</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" id="rpe-label">RPE 5 · 适中</label>
+          <input type="range" id="rec-rpe" class="form-input" min="1" max="10" value="5" oninput="updateRpeLabel()" style="padding:6px 0;">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🍽️ 饮食执行度</div>
+        <div class="star-rating">
+          <button type="button" class="star-btn" onclick="setDietStars(1)">⭐</button>
+          <button type="button" class="star-btn" onclick="setDietStars(2)">⭐</button>
+          <button type="button" class="star-btn" onclick="setDietStars(3)">⭐</button>
+          <button type="button" class="star-btn" onclick="setDietStars(4)">⭐</button>
+          <button type="button" class="star-btn" onclick="setDietStars(5)">⭐</button>
+        </div>
+        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:8px">1星=严重超标 · 3星=基本达标 · 5星=完美执行</div>
+      </div>
+
+      <div class="card">
+        <div class="form-group" style="margin-bottom:0;">
+          <label class="form-label">备注</label>
+          <textarea id="rec-note" class="form-textarea" placeholder="今天的感受、特殊情况..."></textarea>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="margin-top:8px;">💾 保存记录</button>
+    </form>
+  </div>
+
+  <!-- 图表 -->
+  <div id="page-chart" class="tab-page">
+    <div id="chart-content"></div>
+  </div>
+
+  <!-- 课表 -->
+  <div id="page-schedule" class="tab-page">
+    <div id="schedule-content"></div>
+  </div>
+
+  <!-- 设置 -->
+  <div id="page-settings" class="tab-page">
+    <div id="settings-content"></div>
+  </div>
+
+</main>
+
+<!-- Bottom Navigation -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    总览
+  </button>
+  <button class="nav-item" data-tab="record" onclick="switchTab('record')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+    记录
+  </button>
+  <button class="nav-item" data-tab="chart" onclick="switchTab('chart')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    趋势
+  </button>
+  <button class="nav-item" data-tab="schedule" onclick="switchTab('schedule')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+    课表
+  </button>
+  <button class="nav-item" data-tab="settings" onclick="switchTab('settings')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    设置
+  </button>
+</nav>
+
+<!-- Clear Confirmation Modal -->
+<div id="clear-modal" class="modal-overlay" onclick="if(event.target===this)closeClearModal()">
+  <div class="modal-content">
+    <div class="modal-title">⚠️ 确认清除所有数据？</div>
+    <p style="font-size:0.9rem;color:var(--text-secondary);margin-bottom:20px;">此操作不可恢复，建议先导出备份。</p>
+    <div class="btn-group">
+      <button class="btn btn-outline btn-sm" onclick="closeClearModal()">取消</button>
+      <button class="btn btn-danger btn-sm" onclick="confirmClear()">确认清除</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
